@@ -5,9 +5,12 @@ from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, WebSocket
 
+from forexbot.application.events import event_bus
+from forexbot.application.security import LiveTradingBlocked, assert_live_trading_allowed
 from forexbot.config.logging import configure_logging
 from forexbot.config.settings import get_settings
 from forexbot.domain.value_objects import Quantity, Symbol
+from forexbot.interfaces.api.middleware import CorrelationIdMiddleware
 from forexbot.interfaces.api.schemas import (
     BacktestRequest,
     BacktestSummary,
@@ -34,6 +37,7 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+app.add_middleware(CorrelationIdMiddleware)
 
 
 @app.get("/health")
@@ -139,10 +143,10 @@ async def paper_stop() -> dict[str, bool]:
 @app.post("/live/start")
 async def live_start(request: LiveStartRequest) -> dict[str, bool]:
     settings = get_settings()
-    if not request.confirm_live or not settings.live_mode:
-        raise HTTPException(
-            status_code=403, detail="live trading requires LIVE_MODE and confirm_live"
-        )
+    try:
+        assert_live_trading_allowed(settings, request.confirm_live)
+    except LiveTradingBlocked as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     app_state.live_running = True
     return {"live_running": True}
 
@@ -190,7 +194,11 @@ async def ws_market(websocket: WebSocket) -> None:
 @app.websocket("/ws/events")
 async def ws_events(websocket: WebSocket) -> None:
     await websocket.accept()
-    await websocket.send_json({"type": "risk", "message": "event stream connected"})
+    events = await event_bus.subscribe("audit")
+    payload = (
+        asdict(events[-1]) if events else {"type": "risk", "message": "event stream connected"}
+    )
+    await websocket.send_json(payload)
     await websocket.close()
 
 
