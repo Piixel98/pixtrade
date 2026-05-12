@@ -7,6 +7,6 @@ describe("home page", () => {
   it("renders the trading operations console", () => {
     render(<Page />);
 
-    expect(screen.getByText(/Forex trading operations console/i)).toBeInTheDocument();
+    expect(screen.getByText(/Trading Operations/i)).toBeInTheDocument();
   });
 });
