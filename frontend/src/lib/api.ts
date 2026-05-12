@@ -33,7 +33,7 @@ export async function runBacktest() {
 }
 
 export const dashboardSnapshotSchema = z.object({
-  equity: z.string().or(z.number()),
+  equity: z.object({ amount: z.string().or(z.number()), currency: z.object({ code: z.string() }) }),
   balance: z.object({ amount: z.string().or(z.number()), currency: z.object({ code: z.string() }) }),
   margin_used: z.object({ amount: z.string().or(z.number()) }),
   margin_available: z.object({ amount: z.string().or(z.number()) }),
@@ -41,4 +41,3 @@ export const dashboardSnapshotSchema = z.object({
 });
 
 export type DashboardSnapshot = z.infer<typeof dashboardSnapshotSchema>;
-
