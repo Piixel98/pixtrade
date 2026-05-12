@@ -5,7 +5,7 @@ test("dashboard loads and shows core operations", async ({ page }) => {
 
   await expect(page.getByRole("heading", { name: "Trading Operations" })).toBeVisible();
   await expect(page.getByTestId("candlestick-chart")).toBeVisible();
-  await expect(page.getByText("Kill")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Toggle global kill switch" })).toBeVisible();
 });
 
 test("strategy form validates symbol format", async ({ page }) => {
@@ -16,4 +16,3 @@ test("strategy form validates symbol format", async ({ page }) => {
 
   await expect(page.getByText("Invalid")).toBeVisible();
 });
-
