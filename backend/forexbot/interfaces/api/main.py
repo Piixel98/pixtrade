@@ -1,10 +1,22 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import asdict
+from typing import Any, cast
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, WebSocket
 
 from forexbot.config.logging import configure_logging
 from forexbot.config.settings import get_settings
+from forexbot.domain.value_objects import Quantity, Symbol
+from forexbot.interfaces.api.schemas import (
+    BacktestRequest,
+    BacktestSummary,
+    KillSwitchRequest,
+    LiveStartRequest,
+    OptimizeRequest,
+    OrderRequest,
+)
+from forexbot.interfaces.api.state import app_state
 
 
 @asynccontextmanager
@@ -32,3 +44,159 @@ async def health() -> dict[str, str]:
 @app.get("/ready")
 async def ready() -> dict[str, str]:
     return {"status": "ready"}
+
+
+@app.get("/account")
+async def account() -> dict[str, object]:
+    return asdict(await app_state.paper_broker.get_account())
+
+
+@app.get("/positions")
+async def positions() -> list[dict[str, object]]:
+    return [asdict(position) for position in await app_state.paper_broker.get_positions()]
+
+
+@app.get("/orders")
+async def orders() -> list[dict[str, object]]:
+    return [asdict(order) for order in await app_state.paper_broker.get_open_orders()]
+
+
+@app.get("/trades")
+async def trades() -> list[dict[str, object]]:
+    return []
+
+
+@app.get("/instruments")
+async def instruments() -> list[dict[str, object]]:
+    return [asdict(instrument) for instrument in await app_state.paper_broker.get_instruments()]
+
+
+@app.get("/strategies")
+async def strategies() -> list[dict[str, object]]:
+    return [
+        {"id": "ema_atr_trend", "status": "stopped", "mode": "template"},
+        {"id": "donchian_breakout", "status": "stopped", "mode": "template"},
+        {"id": "bollinger_mean_reversion", "status": "stopped", "mode": "template"},
+        {"id": "london_breakout", "status": "stopped", "mode": "template"},
+        {"id": "volatility_breakout", "status": "stopped", "mode": "template"},
+        {"id": "carry_aware_trend", "status": "stopped", "mode": "template"},
+        {"id": "ensemble", "status": "stopped", "mode": "template"},
+        {"id": "baseline_buy_hold", "status": "stopped", "mode": "comparator"},
+    ]
+
+
+@app.get("/backtests", response_model=list[BacktestSummary])
+async def backtests() -> list[BacktestSummary]:
+    return [
+        BacktestSummary(
+            id=str(item["id"]),
+            strategy=str(item["strategy"]),
+            symbol=str(item["symbol"]),
+            total_return=cast(dict[str, Any], item["metrics"])["total_return"],
+            number_of_trades=cast(dict[str, Any], item["metrics"])["number_of_trades"],
+        )
+        for item in app_state.backtests.values()
+    ]
+
+
+@app.post("/backtests")
+async def create_backtest(request: BacktestRequest) -> dict[str, object]:
+    return app_state.run_demo_backtest(
+        request.strategy, request.symbol, request.timeframe, request.initial_balance
+    )
+
+
+@app.get("/backtests/{run_id}")
+async def get_backtest(run_id: str) -> dict[str, object]:
+    if run_id not in app_state.backtests:
+        raise HTTPException(status_code=404, detail="backtest not found")
+    return app_state.backtests[run_id]
+
+
+@app.post("/optimize")
+async def optimize(request: OptimizeRequest) -> dict[str, object]:
+    del request
+    return {"status": "completed", "results": [{"parameters": {"side": "buy"}, "score": 1}]}
+
+
+@app.get("/metrics/{run_id}")
+async def metrics(run_id: str) -> dict[str, object]:
+    return {"run_id": run_id, "metrics": app_state.backtests.get(run_id, {}).get("metrics", {})}
+
+
+@app.post("/paper/start")
+async def paper_start() -> dict[str, bool]:
+    app_state.paper_running = True
+    return {"paper_running": True}
+
+
+@app.post("/paper/stop")
+async def paper_stop() -> dict[str, bool]:
+    app_state.paper_running = False
+    return {"paper_running": False}
+
+
+@app.post("/live/start")
+async def live_start(request: LiveStartRequest) -> dict[str, bool]:
+    settings = get_settings()
+    if not request.confirm_live or not settings.live_mode:
+        raise HTTPException(
+            status_code=403, detail="live trading requires LIVE_MODE and confirm_live"
+        )
+    app_state.live_running = True
+    return {"live_running": True}
+
+
+@app.post("/live/stop")
+async def live_stop() -> dict[str, bool]:
+    app_state.live_running = False
+    return {"live_running": False}
+
+
+@app.post("/risk/kill-switch")
+async def kill_switch(request: KillSwitchRequest) -> dict[str, object]:
+    app_state.kill_switch = request.enabled
+    return {"enabled": app_state.kill_switch, "scope": request.scope}
+
+
+@app.post("/orders")
+async def create_order(request: OrderRequest) -> dict[str, object]:
+    if app_state.kill_switch:
+        raise HTTPException(status_code=423, detail="kill switch enabled")
+    order = await app_state.paper_broker.place_market_order(
+        Symbol(request.symbol),
+        request.side,
+        Quantity.units_of(request.units),
+        client_order_id=request.client_order_id,
+    )
+    return asdict(order)
+
+
+@app.delete("/orders/{order_id}")
+async def cancel_order(order_id: str) -> dict[str, object]:
+    return asdict(await app_state.paper_broker.cancel_order(order_id))
+
+
+@app.websocket("/ws/market")
+async def ws_market(websocket: WebSocket) -> None:
+    await websocket.accept()
+    quote = await app_state.paper_broker.get_quote(Symbol("EUR_USD"))
+    await websocket.send_json(
+        {"symbol": quote.symbol.value, "bid": str(quote.bid.value), "ask": str(quote.ask.value)}
+    )
+    await websocket.close()
+
+
+@app.websocket("/ws/events")
+async def ws_events(websocket: WebSocket) -> None:
+    await websocket.accept()
+    await websocket.send_json({"type": "risk", "message": "event stream connected"})
+    await websocket.close()
+
+
+@app.websocket("/ws/equity")
+async def ws_equity(websocket: WebSocket) -> None:
+    await websocket.accept()
+    account_snapshot = await app_state.paper_broker.get_account()
+    await websocket.send_json({"equity": str(account_snapshot.equity.amount)})
+    await websocket.close()
