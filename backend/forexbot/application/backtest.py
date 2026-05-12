@@ -24,7 +24,10 @@ class StrategySignal:
 
 class BacktestStrategy:
     name: str
-    warmup_candles: int = 0
+
+    @property
+    def warmup_candles(self) -> int:
+        return 0
 
     def on_candle(self, candle: Candle, history: Sequence[Candle]) -> Sequence[StrategySignal]:
         raise NotImplementedError
