@@ -21,6 +21,8 @@ from forexbot.interfaces.api.schemas import (
 )
 from forexbot.interfaces.api.state import app_state
 
+from shared.security_utils import get_cors_config, configure_cors, SecurityHeadersMiddleware, SecurityHeadersConfig
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -37,8 +39,13 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
-app.add_middleware(CorrelationIdMiddleware)
+settings = get_settings()
 
+cors_config = get_cors_config(environment=settings.app_env)
+configure_cors(app, cors_config)
+
+app.add_middleware(SecurityHeadersMiddleware, config=SecurityHeadersConfig)
+app.add_middleware(CorrelationIdMiddleware)
 
 @app.get("/health")
 async def health() -> dict[str, str]:
