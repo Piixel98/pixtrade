@@ -4,7 +4,7 @@ Pixtrade uses ports and adapters. Domain objects know nothing about FastAPI, SQL
 
 ```mermaid
 flowchart LR
-  UI[Next.js Dashboard] --> API[FastAPI]
+  UI[React Vite SPA] --> API[FastAPI]
   CLI[Typer CLI] --> APP[Application Services]
   API --> APP
   APP --> DOMAIN[Domain Model]

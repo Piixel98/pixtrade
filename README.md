@@ -20,9 +20,9 @@ Backend follows Clean/Hexagonal Architecture:
 - `interfaces`: FastAPI and Typer CLI.
 - `strategies`: reusable quantitative templates.
 
-Frontend follows feature-oriented architecture:
+Frontend is a React + TypeScript + Vite SPA with feature-oriented architecture:
 
-- `src/app`: Next.js app shell and providers.
+- `src/main.tsx` and `src/App.tsx`: Vite SPA entrypoint and router shell.
 - `components`: charts, layout, tables, UI primitives.
 - `features`: dashboard, market, backtests, strategies, positions, orders, risk, optimization, logs.
 - `lib`: API, WebSocket, formatting, validators.
@@ -138,7 +138,7 @@ The API rejects new orders while the kill switch is enabled.
 
 ## Dashboard
 
-The Next.js dashboard includes:
+The Vite SPA dashboard includes:
 
 - Equity curve and balances.
 - Interactive candlestick chart.
@@ -158,7 +158,15 @@ Access tokens are short-lived JWTs, refresh tokens rotate on every refresh, refr
 Roles: Admin, Trader, Quant/Researcher, Risk Manager, Viewer.
 Permissions include dashboard, market, charts, watchlist, strategy, backtest, optimization, lab, paper, live, order, position, risk, kill switch, broker, user, role, audit, and settings capabilities.
 
-The development seed user is `admin` with password `admin-change-me`; rotate this immediately outside local development.
+Local development/test users are deterministic and must never be used in production:
+
+- `admin@pixtrade.local` / `Pixtrade2026!` / Admin
+- `trader@pixtrade.local` / `Trader2026!` / Trader
+- `quant@pixtrade.local` / `Quant2026!` / Quant/Researcher
+- `risk@pixtrade.local` / `Risk2026!` / Risk Manager
+- `viewer@pixtrade.local` / `Viewer2026!` / Viewer
+
+Rotate secrets and replace seeded users immediately outside local development.
 
 ## Lab
 
