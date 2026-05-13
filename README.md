@@ -148,6 +148,35 @@ The Next.js dashboard includes:
 - Strategy parameter form.
 - Positions, orders, risk, optimization, config, logs/audit.
 - Dark mode, responsive layout, virtualized tables, TanStack Query cache, Zustand store, WebSocket helpers.
+- Real `/login` and single-segment app routes for `/dashboard`, `/market`, `/charts`, `/watchlist`, `/strategies`, `/backtests`, `/lab`, `/optimization`, `/paper`, `/live`, `/positions`, `/orders`, `/trades`, `/portfolio`, `/risk`, `/brokers`, `/market-data`, `/alerts`, `/reports`, `/audit`, `/system-health`, `/users`, `/roles`, and `/settings`.
+
+## Auth, Roles and Permissions
+
+Local auth exposes `/auth/login`, `/auth/refresh`, `/auth/logout`, and `/auth/me`.
+Access tokens are short-lived JWTs, refresh tokens rotate on every refresh, refresh reuse revokes the session, logout revokes tokens, and failed login attempts lock the seeded local user after repeated failures.
+
+Roles: Admin, Trader, Quant/Researcher, Risk Manager, Viewer.
+Permissions include dashboard, market, charts, watchlist, strategy, backtest, optimization, lab, paper, live, order, position, risk, kill switch, broker, user, role, audit, and settings capabilities.
+
+The development seed user is `admin` with password `admin-change-me`; rotate this immediately outside local development.
+
+## Lab
+
+The Lab API is isolated from live trading and never submits broker orders:
+
+- `POST /lab/simulations`
+- `GET /lab/simulations`
+- `GET /lab/simulations/{id}`
+- `POST /lab/simulations/{id}/start`
+- `POST /lab/simulations/{id}/pause`
+- `POST /lab/simulations/{id}/resume`
+- `POST /lab/simulations/{id}/stop`
+- `POST /lab/simulations/{id}/step`
+- `POST /lab/simulations/{id}/reset`
+- `GET /lab/simulations/{id}/state`
+- `WS /ws/lab/{simulation_id}`
+
+Lab requests can be guarded with `lab:run` when a bearer token is supplied.
 
 ## Strategies
 
@@ -200,7 +229,9 @@ Core endpoints:
 - `GET /strategies`, `/backtests`, `/backtests/{id}`, `/metrics/{run_id}`
 - `POST /backtests`, `/optimize`, `/paper/start`, `/paper/stop`, `/live/start`, `/live/stop`, `/risk/kill-switch`, `/orders`
 - `DELETE /orders/{id}`
-- `WS /ws/market`, `/ws/events`, `/ws/equity`
+- `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`
+- Lab endpoints listed above.
+- `WS /ws/market`, `/ws/events`, `/ws/equity`, `/ws/lab/{simulation_id}`
 
 ## Deployment
 
