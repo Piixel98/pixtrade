@@ -38,24 +38,23 @@ export function LoginPage() {
             </div>
           </div>
           <div className="mt-16 max-w-md">
-            <p className="text-sm uppercase tracking-[0.28em] text-primary">Secure console</p>
+            <p className="text-sm uppercase tracking-[0.28em] text-primary">Secure access</p>
             <h2 className="mt-4 text-4xl font-semibold leading-tight">
-              Research, risk and execution access in one controlled workspace.
+              Welcome to Your Trading Workspace
             </h2>
             <p className="mt-5 text-secondary">
-              Paper and live trading access is permission controlled. Backend RBAC remains the
-              source of truth for sensitive trading actions.
+              Access your trading tools, market insights, and portfolio controls from one secure
+              and intuitive platform.
+            </p>
+            <p className="mt-4 text-secondary">
+              Manage research, monitor risk, and execute trades with confidence.
             </p>
           </div>
         </div>
         <div className="grid gap-3 text-sm text-secondary">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
-            JWT access tokens with refresh rotation
-          </div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />
-            Role-based navigation and backend guards
+            Your session is protected with modern authentication and token rotation.
           </div>
         </div>
       </section>
@@ -150,11 +149,6 @@ export function LoginPage() {
           <button className="btn-primary mt-6 w-full" disabled={isLoading} type="submit">
             {isLoading ? "Checking access..." : "Sign in"}
           </button>
-
-          <p className="mt-4 rounded-xl border border-border bg-surface p-3 text-xs text-secondary">
-            Development users are seeded for local testing only and must never be used in
-            production.
-          </p>
         </form>
       </section>
     </main>
