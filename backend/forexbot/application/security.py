@@ -41,12 +41,23 @@ class Permission(StrEnum):
     USER_MANAGE = "user:manage"
     ROLE_MANAGE = "role:manage"
     AUDIT_VIEW = "audit:view"
+    PROFILE_VIEW = "profile:view"
+    PROFILE_UPDATE = "profile:update"
+    SETTINGS_VIEW = "settings:view"
+    SETTINGS_UPDATE = "settings:update"
+    SESSION_MANAGE = "session:manage"
+    API_TOKEN_MANAGE = "api_token:manage"
     SETTINGS_MANAGE = "settings:manage"
 
 
 ROLE_PERMISSIONS: dict[str, set[Permission]] = {
     "Admin": set(Permission),
     "Trader": {
+        Permission.PROFILE_VIEW,
+        Permission.PROFILE_UPDATE,
+        Permission.SETTINGS_VIEW,
+        Permission.SETTINGS_UPDATE,
+        Permission.SESSION_MANAGE,
         Permission.DASHBOARD_VIEW,
         Permission.MARKET_VIEW,
         Permission.CHARTS_VIEW,
@@ -65,6 +76,11 @@ ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.BROKER_VIEW,
     },
     "Quant/Researcher": {
+        Permission.PROFILE_VIEW,
+        Permission.PROFILE_UPDATE,
+        Permission.SETTINGS_VIEW,
+        Permission.SETTINGS_UPDATE,
+        Permission.SESSION_MANAGE,
         Permission.DASHBOARD_VIEW,
         Permission.MARKET_VIEW,
         Permission.CHARTS_VIEW,
@@ -76,6 +92,11 @@ ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.RISK_VIEW,
     },
     "Risk Manager": {
+        Permission.PROFILE_VIEW,
+        Permission.PROFILE_UPDATE,
+        Permission.SETTINGS_VIEW,
+        Permission.SETTINGS_UPDATE,
+        Permission.SESSION_MANAGE,
         Permission.DASHBOARD_VIEW,
         Permission.MARKET_VIEW,
         Permission.RISK_VIEW,
@@ -84,6 +105,11 @@ ROLE_PERMISSIONS: dict[str, set[Permission]] = {
         Permission.AUDIT_VIEW,
     },
     "Viewer": {
+        Permission.PROFILE_VIEW,
+        Permission.PROFILE_UPDATE,
+        Permission.SETTINGS_VIEW,
+        Permission.SETTINGS_UPDATE,
+        Permission.SESSION_MANAGE,
         Permission.DASHBOARD_VIEW,
         Permission.MARKET_VIEW,
         Permission.CHARTS_VIEW,
@@ -138,6 +164,10 @@ class RefreshSession:
     email: str
     token_hash: str
     expires_at: datetime
+    created_at: datetime
+    last_seen_at: datetime
+    user_agent: str = "Local browser"
+    ip_address: str = "127.0.0.1"
     revoked: bool = False
 
 
@@ -188,6 +218,7 @@ class AuthService:
             if session is not None:
                 session.revoked = True
             raise AuthenticationError("refresh_reuse_detected")
+        session.last_seen_at = datetime.now(UTC)
         session.revoked = True
         roles = self.users[session.email].roles
         return self._issue_pair(AuthUser(session.email, roles))
@@ -220,6 +251,59 @@ class AuthService:
             raise AuthenticationError("user_not_found")
         return AuthUser(email=stored.email, roles=stored.roles)
 
+    def current_session_id(self, token: str) -> str:
+        payload = self.decode(token)
+        if payload.get("typ") != "access":
+            raise AuthenticationError("invalid_token_type")
+        return str(payload["sid"])
+
+    def list_sessions(self, email: str, current_session_id: str) -> list[dict[str, Any]]:
+        now = datetime.now(UTC)
+        return [
+            {
+                "id": session_id,
+                "device": session.user_agent,
+                "ip": session.ip_address,
+                "location": "Local development",
+                "created_at": session.created_at.isoformat(),
+                "last_seen_at": session.last_seen_at.isoformat(),
+                "current": session_id == current_session_id,
+            }
+            for session_id, session in sorted(
+                self.refresh_sessions.items(), key=lambda item: item[1].created_at, reverse=True
+            )
+            if session.email == email and not session.revoked and session.expires_at >= now
+        ]
+
+    def revoke_session(self, email: str, session_id: str, current_session_id: str) -> None:
+        if session_id == current_session_id:
+            raise AuthenticationError("cannot_revoke_current_session")
+        session = self.refresh_sessions.get(session_id)
+        if session is None or session.email != email:
+            raise AuthenticationError("session_not_found")
+        session.revoked = True
+
+    def revoke_other_sessions(self, email: str, current_session_id: str) -> int:
+        revoked = 0
+        for session_id, session in self.refresh_sessions.items():
+            if session.email == email and session_id != current_session_id and not session.revoked:
+                session.revoked = True
+                revoked += 1
+        return revoked
+
+    def change_password(
+        self, email: str, current_password: str, new_password: str, current_session_id: str
+    ) -> None:
+        stored = self.users.get(email)
+        if stored is None or not verify_password(current_password, stored.password_hash):
+            raise AuthenticationError("invalid_current_password")
+        self.users[email] = UserRecord(
+            email=stored.email,
+            password_hash=hash_password(new_password),
+            roles=stored.roles,
+        )
+        self.revoke_other_sessions(email, current_session_id)
+
     def decode(self, token: str) -> dict[str, Any]:
         try:
             header_b64, payload_b64, signature_b64 = token.split(".")
@@ -245,6 +329,8 @@ class AuthService:
             email=user.email,
             token_hash=_sha256(refresh),
             expires_at=datetime.now(UTC) + self.refresh_ttl,
+            created_at=datetime.now(UTC),
+            last_seen_at=datetime.now(UTC),
         )
         return {
             "access_token": access,

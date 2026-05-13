@@ -13,7 +13,7 @@ from forexbot.config.security_headers import (
 )
 from forexbot.config.settings import get_settings
 from forexbot.interfaces.api.middleware import CorrelationIdMiddleware
-from forexbot.interfaces.api.routes import auth, backtests, health, lab, trading, websockets
+from forexbot.interfaces.api.routes import auth, backtests, health, lab, trading, users, websockets
 
 
 @asynccontextmanager
@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(trading.router)
     app.include_router(backtests.router)
     app.include_router(lab.router)
+    app.include_router(users.router)
     app.include_router(websockets.router)
     return app
 

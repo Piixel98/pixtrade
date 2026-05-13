@@ -13,6 +13,7 @@ from forexbot.application.security import (
     AuthUser,
     Permission,
 )
+from forexbot.application.user_settings import UserSettingsService
 from forexbot.config.settings import get_settings
 
 settings = get_settings()
@@ -22,6 +23,7 @@ auth_service = AuthService(
     access_ttl=timedelta(seconds=settings.access_token_ttl_seconds),
     refresh_ttl=timedelta(seconds=settings.refresh_token_ttl_seconds),
 )
+user_settings_service = UserSettingsService()
 
 
 def bearer_token(authorization: str | None) -> str:
