@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import React from "react";
 import { vi } from "vitest";
 
 class ResizeObserverMock {
@@ -16,4 +17,15 @@ vi.mock("lightweight-charts", () => ({
     timeScale: () => ({ fitContent: vi.fn() }),
     remove: vi.fn(),
   }),
+}));
+
+vi.mock("recharts", () => ({
+  Area: () => null,
+  AreaChart: () => React.createElement("div", null),
+  CartesianGrid: () => null,
+  ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
 }));
