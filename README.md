@@ -24,7 +24,7 @@ Frontend is a React + TypeScript + Vite SPA with feature-oriented architecture:
 
 - `src/main.tsx` and `src/App.tsx`: Vite SPA entrypoint and router shell.
 - `components`: charts, layout, tables, UI primitives.
-- `features`: dashboard, market, backtests, strategies, positions, orders, risk, optimization, logs.
+- `features`: auth, settings, dashboard, market, backtests, strategies, positions, orders, risk, optimization, logs.
 - `lib`: API, WebSocket, formatting, validators.
 - `stores`: Zustand state.
 
@@ -238,8 +238,35 @@ Core endpoints:
 - `POST /backtests`, `/optimize`, `/paper/start`, `/paper/stop`, `/live/start`, `/live/stop`, `/risk/kill-switch`, `/orders`
 - `DELETE /orders/{id}`
 - `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/me`
+- `GET /users/me/profile`, `PATCH /users/me/profile`
+- `GET /users/me/settings`, `PUT /users/me/settings`
+- `PATCH /users/me/preferences`, `/users/me/trading-defaults`, `/users/me/notifications`, `/users/me/display`
+- `GET /users/me/sessions`, `DELETE /users/me/sessions/{session_id}`, `POST /users/me/sessions/revoke-others`
+- `POST /users/me/change-password`
 - Lab endpoints listed above.
 - `WS /ws/market`, `/ws/events`, `/ws/equity`, `/ws/lab/{simulation_id}`
+
+## Profile and Settings
+
+The `/settings` route is protected by `settings:view` and stores workspace preferences per authenticated user. The Settings UI is split into Profile, Security, Preferences, Trading Defaults, Notifications, Display, Sessions, and API Access. Email, user id, roles, and creation date are read-only in the profile form.
+
+Backend profile and settings handlers live under `interfaces/api/routes/users.py`; business state and validation live in `application/user_settings.py`. The API uses schemas and DTO-shaped dictionaries instead of exposing ORM models. Alembic includes user profile, user settings, and user session tables for durable deployments.
+
+Local seeded users receive deterministic profile/settings defaults at startup:
+
+- `admin@pixtrade.local`
+- `trader@pixtrade.local`
+- `quant@pixtrade.local`
+- `risk@pixtrade.local`
+- `viewer@pixtrade.local`
+
+Security behavior:
+
+- profile update never accepts email changes.
+- password changes verify the current password and revoke other refresh sessions.
+- session revocation invalidates refresh sessions backend-side.
+- settings updates emit audit events.
+- API token creation is intentionally disabled until a durable secret vault and retention policy are configured.
 
 ## Deployment
 
