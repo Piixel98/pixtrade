@@ -22,7 +22,23 @@ vi.mock("lightweight-charts", () => ({
 vi.mock("recharts", () => ({
   Area: () => null,
   AreaChart: () => React.createElement("div", null),
+  Bar: () => null,
+  BarChart: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
   CartesianGrid: () => null,
+  Cell: () => null,
+  ComposedChart: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
+  Line: () => null,
+  LineChart: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
+  Pie: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
+  PieChart: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
+  RadialBar: () => null,
+  RadialBarChart: ({ children }: { children: React.ReactNode }) =>
+    React.createElement("div", null, children),
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
     React.createElement("div", null, children),
   Tooltip: () => null,
