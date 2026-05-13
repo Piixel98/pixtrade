@@ -20,7 +20,7 @@ from forexbot.domain.value_objects import Currency, Money, Price, Quantity, Symb
 
 
 class DuplicateClientOrderError(ValueError):
-    pass
+    """Raised when a client order id is submitted more than once."""
 
 
 class PaperBroker:

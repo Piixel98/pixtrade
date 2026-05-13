@@ -5,11 +5,11 @@ from datetime import UTC, datetime, timedelta
 
 
 class BrokerAdapterError(RuntimeError):
-    pass
+    """Raised when a broker adapter cannot complete an operation."""
 
 
 class BrokerAdapterNotConfigured(BrokerAdapterError):
-    pass
+    """Raised when a broker adapter is missing required credentials or settings."""
 
 
 @dataclass(slots=True)

@@ -4,13 +4,11 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from shared.models import Environment
-
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_env: Environment = "local"
+    app_env: Literal["local", "test", "staging", "production"] = "local"
     log_level: str = "INFO"
     database_url: str = "postgresql+psycopg://pixtrade:pixtrade@localhost:5432/pixtrade"
     redis_url: str | None = "redis://localhost:6379/0"
@@ -28,6 +26,10 @@ class Settings(BaseSettings):
     mt5_server: str | None = None
     mt5_password: SecretStr | None = None
     request_timeout_seconds: float = Field(default=15.0, gt=0)
+    jwt_secret: str = "change-me-local-development-secret"
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    access_token_ttl_seconds: int = 900
+    refresh_token_ttl_seconds: int = 1_209_600
 
 
 @lru_cache

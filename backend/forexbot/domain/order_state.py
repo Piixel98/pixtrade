@@ -20,7 +20,7 @@ ALLOWED_TRANSITIONS: dict[OrderStatus, set[OrderStatus]] = {
 
 
 class InvalidOrderTransition(ValueError):
-    pass
+    """Raised when an order status transition is not allowed by the state machine."""
 
 
 def transition_order(order: Order, new_status: OrderStatus, reason: str | None = None) -> Order:
