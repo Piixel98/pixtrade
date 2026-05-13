@@ -41,3 +41,30 @@ class LiveStartRequest(BaseModel):
 class KillSwitchRequest(BaseModel):
     enabled: bool = True
     scope: str = "global"
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=16)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = None
+
+
+class SimulationCreateRequest(BaseModel):
+    symbol: str = "EUR_USD"
+    timeframe: str = "M1"
+    strategy: str = "baseline_buy_hold"
+    initial_balance: Decimal = Decimal("100000")
+    spread_pips: Decimal = Decimal("1.8")
+    slippage_pips: Decimal = Decimal("0.1")
+    commission_per_million: Decimal = Decimal("35")
+
+
+class SimulationStepRequest(BaseModel):
+    candles: int = Field(default=1, ge=1, le=500)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,15 +23,16 @@ class StrategySignal:
     strategy_id: str = "default"
 
 
-class BacktestStrategy:
+class BacktestStrategy(ABC):
     name: str
 
     @property
     def warmup_candles(self) -> int:
         return 0
 
+    @abstractmethod
     def on_candle(self, candle: Candle, history: Sequence[Candle]) -> Sequence[StrategySignal]:
-        raise NotImplementedError
+        """Return strategy signals for a fully closed candle."""
 
 
 @dataclass(slots=True)

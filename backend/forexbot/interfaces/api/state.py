@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import cast
 
 from forexbot.application.backtest import BacktestConfig, BacktestEngine
 from forexbot.domain.calculations import standard_instrument
@@ -20,6 +21,7 @@ class AppState:
         self.live_running = False
         self.kill_switch = False
         self.backtests: dict[str, dict[str, object]] = {}
+        self.lab_simulations: dict[str, dict[str, object]] = {}
         self.paper_broker = PaperBroker()
         self._seed_paper()
 
@@ -62,6 +64,61 @@ class AppState:
         }
         self.backtests[result.run_id] = payload
         return payload
+
+    def create_lab_simulation(
+        self,
+        strategy_name: str,
+        symbol: str,
+        timeframe: str,
+        initial_balance: Decimal,
+        spread_pips: Decimal,
+        slippage_pips: Decimal,
+        commission_per_million: Decimal,
+    ) -> dict[str, object]:
+        parsed_symbol = Symbol(symbol)
+        simulation_id = f"sim-{len(self.lab_simulations) + 1}"
+        state: dict[str, object] = {
+            "id": simulation_id,
+            "mode": "lab",
+            "status": "created",
+            "strategy": strategy_name,
+            "symbol": parsed_symbol.value,
+            "timeframe": timeframe,
+            "initial_balance": initial_balance,
+            "spread_pips": spread_pips,
+            "slippage_pips": slippage_pips,
+            "commission_per_million": commission_per_million,
+            "cursor": 0,
+            "clock": None,
+            "orders": [],
+            "positions": [],
+            "equity": initial_balance,
+            "events": ["simulation_created"],
+        }
+        self.lab_simulations[simulation_id] = state
+        return state
+
+    def update_lab_status(self, simulation_id: str, status: str) -> dict[str, object]:
+        simulation = self.lab_simulations[simulation_id]
+        simulation["status"] = status
+        events = cast(list[str], simulation["events"])
+        simulation["events"] = [*events, f"status:{status}"]
+        return simulation
+
+    def step_lab(self, simulation_id: str, candles: int) -> dict[str, object]:
+        simulation = self.lab_simulations[simulation_id]
+        cursor = int(cast(int, simulation["cursor"])) + candles
+        symbol = Symbol(str(simulation["symbol"]))
+        timeframe = Timeframe(str(simulation["timeframe"]))
+        candle_set = demo_candles(symbol, timeframe, max(cursor + 1, 64))
+        current = candle_set[min(cursor, len(candle_set) - 1)]
+        simulation["cursor"] = cursor
+        simulation["clock"] = current.timestamp.isoformat()
+        simulation["equity"] = Decimal(str(simulation["initial_balance"])) + Decimal(cursor)
+        simulation["status"] = "running"
+        events = cast(list[str], simulation["events"])
+        simulation["events"] = [*events, f"stepped:{candles}"]
+        return simulation
 
 
 app_state = AppState()
