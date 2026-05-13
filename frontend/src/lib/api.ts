@@ -32,6 +32,25 @@ export async function runBacktest() {
   return response.json();
 }
 
+export async function login(username: string, password: string) {
+  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    throw new Error("Login failed");
+  }
+  return z
+    .object({
+      access_token: z.string(),
+      refresh_token: z.string(),
+      roles: z.string().array(),
+      permissions: z.string().array(),
+    })
+    .parse(await response.json());
+}
+
 export const dashboardSnapshotSchema = z.object({
   equity: z.object({ amount: z.string().or(z.number()), currency: z.object({ code: z.string() }) }),
   balance: z.object({ amount: z.string().or(z.number()), currency: z.object({ code: z.string() }) }),

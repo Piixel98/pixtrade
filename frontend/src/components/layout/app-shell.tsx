@@ -21,17 +21,17 @@ import { Button } from "@/components/ui/button";
 import { useTradingStore } from "@/stores/trading-store";
 
 const navigation = [
-  ["Dashboard", Gauge],
-  ["Market", CandlestickChart],
-  ["Backtests", BarChart3],
-  ["Strategies", SlidersHorizontal],
-  ["Positions", Landmark],
-  ["Orders", ListOrdered],
-  ["Risk", ShieldAlert],
-  ["Optimization", Network],
-  ["Config", Settings],
-  ["Logs", History],
-  ["Docs", BookOpenCheck],
+  ["Dashboard", "/dashboard", Gauge],
+  ["Market", "/market", CandlestickChart],
+  ["Backtests", "/backtests", BarChart3],
+  ["Strategies", "/strategies", SlidersHorizontal],
+  ["Positions", "/positions", Landmark],
+  ["Orders", "/orders", ListOrdered],
+  ["Risk", "/risk", ShieldAlert],
+  ["Optimization", "/optimization", Network],
+  ["Settings", "/settings", Settings],
+  ["Audit", "/audit", History],
+  ["Reports", "/reports", BookOpenCheck],
 ] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -50,10 +50,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="mt-8 space-y-1">
-          {navigation.map(([label, Icon]) => (
+          {navigation.map(([label, href, Icon]) => (
             <a
               key={label}
-              href={`#${label.toLowerCase()}`}
+              href={href}
               className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition hover:bg-muted hover:text-foreground"
             >
               <Icon className="h-4 w-4" />
