@@ -15,7 +15,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/orders", label: "Orders", permission: "order:create" },
   { path: "/risk", label: "Risk", permission: "risk:view" },
   { path: "/optimization", label: "Optimization", permission: "optimization:run" },
-  { path: "/settings", label: "Settings", permission: "settings:manage" },
+  { path: "/settings", label: "Settings", permission: "settings:view" },
   { path: "/audit", label: "Audit", permission: "audit:view" },
   { path: "/reports", label: "Reports", permission: "dashboard:view" },
 ];

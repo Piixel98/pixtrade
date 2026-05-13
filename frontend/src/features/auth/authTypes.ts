@@ -24,6 +24,12 @@ export type Permission =
   | "user:manage"
   | "role:manage"
   | "audit:view"
+  | "profile:view"
+  | "profile:update"
+  | "settings:view"
+  | "settings:update"
+  | "session:manage"
+  | "api_token:manage"
   | "settings:manage";
 
 export type AuthUser = {
@@ -43,4 +49,3 @@ export type LoginCredentials = {
   password: string;
   remember: boolean;
 };
-

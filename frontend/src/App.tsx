@@ -67,6 +67,7 @@ import {
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
 import { useAuthStore } from "@/features/auth/authStore";
+import { SettingsPage } from "@/features/settings/SettingsPage";
 import { appRoutes } from "@/routes/routeConfig";
 
 type Ticker = (typeof tickers)[number];
@@ -143,7 +144,7 @@ export function App() {
               <Route path="/orders" element={<ProtectedRoute permission="order:create"><Orders onToast={pushToast} /></ProtectedRoute>} />
               <Route path="/risk" element={<ProtectedRoute permission="risk:view"><Risk /></ProtectedRoute>} />
               <Route path="/optimization" element={<ProtectedRoute permission="optimization:run"><Optimization /></ProtectedRoute>} />
-              <Route path="/settings" element={<ProtectedRoute permission="settings:manage"><SettingsPage onToast={pushToast} /></ProtectedRoute>} />
+              <Route path="/settings" element={<ProtectedRoute permission="settings:view"><SettingsPage onToast={pushToast} /></ProtectedRoute>} />
               <Route path="/audit" element={<ProtectedRoute permission="audit:view"><Audit /></ProtectedRoute>} />
               <Route path="/reports" element={<ProtectedRoute permission="dashboard:view"><Reports /></ProtectedRoute>} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
@@ -492,25 +493,6 @@ function Optimization() {
       </div>
       <Card title="Run Optimization"><FormGrid labels={["Strategy", "Metric", "Parameter ranges", "Passes"]} /><button className="btn-primary mt-4" type="button">Run Optimization</button></Card>
       <Card title="Results"><DataTable columns={["Sharpe", "Net P&L", "Drawdown", "Win%"]} rows={optimizationGrid.slice(0, 10).map((row) => [row.sharpe, money(row.sharpe * 8200), `${(row.sharpe * -2.6).toFixed(1)}%`, `${Math.round(52 + row.sharpe * 8)}%`])} /></Card>
-    </Page>
-  );
-}
-
-function SettingsPage({ onToast }: { onToast: (type: Toast["type"], message: string) => void }) {
-  return (
-    <Page title="Settings" subtitle="Broker configuration, notifications and display preferences">
-      <Card title="Tabbed Settings">
-        <Tabs items={["General", "Brokers", "Notifications", "API Keys", "Display"]} />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <FormGrid labels={["API URL", "API Key", "Secret", "Account ID"]} />
-          <div className="space-y-3">
-            {["Email", "Telegram", "In-app"].map((item) => <MetricLine key={item} label={item} value={<Switch enabled />} />)}
-            <button className="btn-primary" onClick={() => onToast("success", "Simulated broker connection successful")} type="button">Test Connection</button>
-          </div>
-        </div>
-      </Card>
-      <Card title="Risk Defaults"><FormGrid labels={["Daily loss", "Max drawdown", "Max positions", "Leverage cap"]} /></Card>
-      <Card title="Accent Colors"><div className="flex gap-3">{["#00e5b0", "#58a6ff", "#e3b341", "#f778ba"].map((color) => <span className="h-8 w-8 rounded-full border border-border" key={color} style={{ background: color }} />)}</div></Card>
     </Page>
   );
 }
