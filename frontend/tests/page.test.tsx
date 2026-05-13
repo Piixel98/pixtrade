@@ -20,7 +20,7 @@ describe("home page", () => {
           "order:create",
           "risk:view",
           "optimization:run",
-          "settings:manage",
+          "settings:view",
           "audit:view",
         ],
       },

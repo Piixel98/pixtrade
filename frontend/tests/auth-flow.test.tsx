@@ -16,7 +16,11 @@ const allPermissions: Permission[] = [
   "order:create",
   "risk:view",
   "optimization:run",
-  "settings:manage",
+  "settings:view",
+  "settings:update",
+  "profile:view",
+  "profile:update",
+  "session:manage",
   "audit:view",
 ];
 
