@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,10 +26,21 @@ class Settings(BaseSettings):
     mt5_server: str | None = None
     mt5_password: SecretStr | None = None
     request_timeout_seconds: float = Field(default=15.0, gt=0)
-    jwt_secret: str = "change-me-local-development-secret"
-    jwt_algorithm: Literal["HS256"] = "HS256"
-    access_token_ttl_seconds: int = 900
-    refresh_token_ttl_seconds: int = 1_209_600
+    jwt_secret: str = Field(
+        default="change-me-local-development-secret",
+        validation_alias=AliasChoices("JWT_SECRET", "jwt_secret"),
+    )
+    jwt_algorithm: Literal["HS256"] = Field(
+        default="HS256", validation_alias=AliasChoices("JWT_ALGORITHM", "jwt_algorithm")
+    )
+    access_token_ttl_seconds: int = Field(
+        default=900,
+        validation_alias=AliasChoices("ACCESS_TOKEN_TTL", "ACCESS_TOKEN_TTL_SECONDS"),
+    )
+    refresh_token_ttl_seconds: int = Field(
+        default=1_209_600,
+        validation_alias=AliasChoices("REFRESH_TOKEN_TTL", "REFRESH_TOKEN_TTL_SECONDS"),
+    )
 
 
 @lru_cache

@@ -10,6 +10,8 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+import bcrypt
+
 from forexbot.config.settings import Settings
 
 
@@ -106,7 +108,7 @@ class AuthorizationError(PermissionError):
 
 @dataclass(frozen=True, slots=True)
 class AuthUser:
-    username: str
+    email: str
     roles: tuple[str, ...]
 
     @property
@@ -117,9 +119,23 @@ class AuthUser:
         return permissions
 
 
+@dataclass(frozen=True, slots=True)
+class SeedUser:
+    email: str
+    password: str
+    role: str
+
+
+@dataclass(frozen=True, slots=True)
+class UserRecord:
+    email: str
+    password_hash: str
+    roles: tuple[str, ...]
+
+
 @dataclass(slots=True)
 class RefreshSession:
-    username: str
+    email: str
     token_hash: str
     expires_at: datetime
     revoked: bool = False
@@ -131,24 +147,32 @@ class AuthService:
     algorithm: str = "HS256"
     access_ttl: timedelta = timedelta(minutes=15)
     refresh_ttl: timedelta = timedelta(days=14)
-    users: dict[str, tuple[str, tuple[str, ...]]] = field(default_factory=dict)
+    users: dict[str, UserRecord] = field(default_factory=dict)
     refresh_sessions: dict[str, RefreshSession] = field(default_factory=dict)
     failed_attempts: dict[str, int] = field(default_factory=dict)
     revoked_access_jti: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         if not self.users:
-            self.users["admin"] = (hash_password("admin-change-me"), ("Admin",))
+            for user in seed_users():
+                self.users[user.email] = UserRecord(
+                    email=user.email,
+                    password_hash=hash_password(user.password),
+                    roles=(user.role,),
+                )
 
-    def login(self, username: str, password: str) -> dict[str, Any]:
-        if self.failed_attempts.get(username, 0) >= 5:
+    def login(self, email: str, password: str) -> dict[str, Any]:
+        normalized_email = email.lower()
+        if self.failed_attempts.get(normalized_email, 0) >= 5:
             raise AuthenticationError("account_locked")
-        stored = self.users.get(username)
-        if stored is None or not verify_password(password, stored[0]):
-            self.failed_attempts[username] = self.failed_attempts.get(username, 0) + 1
+        stored = self.users.get(normalized_email)
+        if stored is None or not verify_password(password, stored.password_hash):
+            self.failed_attempts[normalized_email] = (
+                self.failed_attempts.get(normalized_email, 0) + 1
+            )
             raise AuthenticationError("invalid_credentials")
-        self.failed_attempts.pop(username, None)
-        user = AuthUser(username=username, roles=stored[1])
+        self.failed_attempts.pop(normalized_email, None)
+        user = AuthUser(email=stored.email, roles=stored.roles)
         return self._issue_pair(user)
 
     def refresh(self, refresh_token: str) -> dict[str, Any]:
@@ -165,8 +189,8 @@ class AuthService:
                 session.revoked = True
             raise AuthenticationError("refresh_reuse_detected")
         session.revoked = True
-        roles = self.users[session.username][1]
-        return self._issue_pair(AuthUser(session.username, roles))
+        roles = self.users[session.email].roles
+        return self._issue_pair(AuthUser(session.email, roles))
 
     def logout(self, access_token: str | None, refresh_token: str | None) -> None:
         if access_token:
@@ -190,11 +214,11 @@ class AuthService:
             raise AuthenticationError("invalid_token_type")
         if str(payload["jti"]) in self.revoked_access_jti:
             raise AuthenticationError("token_revoked")
-        username = str(payload["sub"])
-        stored = self.users.get(username)
+        email = str(payload["sub"])
+        stored = self.users.get(email)
         if stored is None:
             raise AuthenticationError("user_not_found")
-        return AuthUser(username=username, roles=stored[1])
+        return AuthUser(email=stored.email, roles=stored.roles)
 
     def decode(self, token: str) -> dict[str, Any]:
         try:
@@ -218,7 +242,7 @@ class AuthService:
             user, "refresh", self.refresh_ttl, secrets.token_urlsafe(16), session_id
         )
         self.refresh_sessions[session_id] = RefreshSession(
-            username=user.username,
+            email=user.email,
             token_hash=_sha256(refresh),
             expires_at=datetime.now(UTC) + self.refresh_ttl,
         )
@@ -227,6 +251,11 @@ class AuthService:
             "refresh_token": refresh,
             "token_type": "bearer",
             "expires_in": int(self.access_ttl.total_seconds()),
+            "user": {
+                "email": user.email,
+                "roles": list(user.roles),
+                "permissions": sorted(permission.value for permission in user.permissions),
+            },
             "roles": list(user.roles),
             "permissions": sorted(permission.value for permission in user.permissions),
         }
@@ -237,7 +266,7 @@ class AuthService:
         now = datetime.now(UTC)
         header = {"alg": self.algorithm, "typ": "JWT"}
         payload = {
-            "sub": user.username,
+            "sub": user.email,
             "roles": list(user.roles),
             "typ": token_type,
             "sid": session_id,
@@ -259,15 +288,23 @@ def assert_live_trading_allowed(settings: Settings, confirm_live: bool) -> None:
         raise LiveTradingBlocked("confirm_live_required")
 
 
+def seed_users() -> tuple[SeedUser, ...]:
+    return (
+        SeedUser("admin@pixtrade.local", "Pixtrade2026!", "Admin"),
+        SeedUser("trader@pixtrade.local", "Trader2026!", "Trader"),
+        SeedUser("quant@pixtrade.local", "Quant2026!", "Quant/Researcher"),
+        SeedUser("risk@pixtrade.local", "Risk2026!", "Risk Manager"),
+        SeedUser("viewer@pixtrade.local", "Viewer2026!", "Viewer"),
+    )
+
+
 def hash_password(password: str, salt: str | None = None) -> str:
-    selected_salt = salt or secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), selected_salt.encode(), 310_000)
-    return f"pbkdf2_sha256${selected_salt}${base64.b64encode(digest).decode()}"
+    selected_salt = salt.encode() if salt is not None else bcrypt.gensalt(rounds=12)
+    return bcrypt.hashpw(password.encode(), selected_salt).decode()
 
 
 def verify_password(password: str, encoded: str) -> bool:
-    _, salt, digest = encoded.split("$", 2)
-    return hmac.compare_digest(hash_password(password, salt), encoded)
+    return bcrypt.checkpw(password.encode(), encoded.encode())
 
 
 def _sha256(value: str) -> str:

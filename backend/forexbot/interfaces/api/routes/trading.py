@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from forexbot.application.security import (
     LiveTradingBlocked,
@@ -56,27 +56,26 @@ async def strategies() -> list[dict[str, object]]:
 
 
 @router.post("/paper/start")
-async def paper_start(authorization: str | None = Header(default=None)) -> dict[str, bool]:
-    if authorization is not None:
-        require_permission(authorization, Permission.PAPER_START)
+async def paper_start(
+    _user: object = Depends(require_permission(Permission.PAPER_START)),
+) -> dict[str, bool]:
     app_state.paper_running = True
     return {"paper_running": True}
 
 
 @router.post("/paper/stop")
-async def paper_stop(authorization: str | None = Header(default=None)) -> dict[str, bool]:
-    if authorization is not None:
-        require_permission(authorization, Permission.PAPER_STOP)
+async def paper_stop(
+    _user: object = Depends(require_permission(Permission.PAPER_STOP)),
+) -> dict[str, bool]:
     app_state.paper_running = False
     return {"paper_running": False}
 
 
 @router.post("/live/start")
 async def live_start(
-    request: LiveStartRequest, authorization: str | None = Header(default=None)
+    request: LiveStartRequest,
+    _user: object = Depends(require_permission(Permission.LIVE_START)),
 ) -> dict[str, bool]:
-    if authorization is not None:
-        require_permission(authorization, Permission.LIVE_START)
     settings = get_settings()
     try:
         assert_live_trading_allowed(settings, request.confirm_live)
@@ -87,29 +86,27 @@ async def live_start(
 
 
 @router.post("/live/stop")
-async def live_stop(authorization: str | None = Header(default=None)) -> dict[str, bool]:
-    if authorization is not None:
-        require_permission(authorization, Permission.LIVE_STOP)
+async def live_stop(
+    _user: object = Depends(require_permission(Permission.LIVE_STOP)),
+) -> dict[str, bool]:
     app_state.live_running = False
     return {"live_running": False}
 
 
 @router.post("/risk/kill-switch")
 async def kill_switch(
-    request: KillSwitchRequest, authorization: str | None = Header(default=None)
+    request: KillSwitchRequest,
+    _user: object = Depends(require_permission(Permission.KILL_SWITCH_TRIGGER)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.KILL_SWITCH_TRIGGER)
     app_state.kill_switch = request.enabled
     return {"enabled": app_state.kill_switch, "scope": request.scope}
 
 
 @router.post("/orders")
 async def create_order(
-    request: OrderRequest, authorization: str | None = Header(default=None)
+    request: OrderRequest,
+    _user: object = Depends(require_permission(Permission.ORDER_CREATE)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.ORDER_CREATE)
     if app_state.kill_switch:
         raise HTTPException(status_code=423, detail="kill switch enabled")
     order = await app_state.paper_broker.place_market_order(
@@ -123,8 +120,7 @@ async def create_order(
 
 @router.delete("/orders/{order_id}")
 async def cancel_order(
-    order_id: str, authorization: str | None = Header(default=None)
+    order_id: str,
+    _user: object = Depends(require_permission(Permission.ORDER_CANCEL)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.ORDER_CANCEL)
     return asdict(await app_state.paper_broker.cancel_order(order_id))

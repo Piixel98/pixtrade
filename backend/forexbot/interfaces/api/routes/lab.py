@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from forexbot.application.security import Permission
 from forexbot.interfaces.api.dependencies import require_permission
@@ -10,10 +10,9 @@ router = APIRouter(prefix="/lab", tags=["lab"])
 
 @router.post("/simulations")
 async def create_lab_simulation(
-    request: SimulationCreateRequest, authorization: str | None = Header(default=None)
+    request: SimulationCreateRequest,
+    _user: object = Depends(require_permission(Permission.LAB_RUN)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.LAB_RUN)
     return app_state.create_lab_simulation(
         request.strategy,
         request.symbol,

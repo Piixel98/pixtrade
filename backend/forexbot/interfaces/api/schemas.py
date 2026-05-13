@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class BacktestRequest(BaseModel):
@@ -44,8 +44,19 @@ class KillSwitchRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(min_length=1, max_length=128)
+    email: str | None = Field(default=None, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    username: str | None = Field(default=None, min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=256)
+
+    @model_validator(mode="after")
+    def require_identifier(self) -> "LoginRequest":
+        if self.email is None and self.username is None:
+            raise ValueError("email is required")
+        return self
+
+    @property
+    def principal(self) -> str:
+        return str(self.email or self.username).lower()
 
 
 class RefreshRequest(BaseModel):
@@ -54,6 +65,22 @@ class RefreshRequest(BaseModel):
 
 class LogoutRequest(BaseModel):
     refresh_token: str | None = None
+
+
+class AuthUserResponse(BaseModel):
+    email: str
+    roles: list[str]
+    permissions: list[str]
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str
+    expires_in: int
+    user: AuthUserResponse
+    roles: list[str]
+    permissions: list[str]
 
 
 class SimulationCreateRequest(BaseModel):

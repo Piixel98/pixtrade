@@ -1,6 +1,6 @@
 from typing import Any, cast
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from forexbot.application.security import Permission
 from forexbot.interfaces.api.dependencies import require_permission
@@ -26,10 +26,9 @@ async def backtests() -> list[BacktestSummary]:
 
 @router.post("/backtests")
 async def create_backtest(
-    request: BacktestRequest, authorization: str | None = Header(default=None)
+    request: BacktestRequest,
+    _user: object = Depends(require_permission(Permission.BACKTEST_RUN)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.BACKTEST_RUN)
     return app_state.run_demo_backtest(
         request.strategy, request.symbol, request.timeframe, request.initial_balance
     )
@@ -44,10 +43,9 @@ async def get_backtest(run_id: str) -> dict[str, object]:
 
 @router.post("/optimize")
 async def optimize(
-    request: OptimizeRequest, authorization: str | None = Header(default=None)
+    request: OptimizeRequest,
+    _user: object = Depends(require_permission(Permission.OPTIMIZATION_RUN)),
 ) -> dict[str, object]:
-    if authorization is not None:
-        require_permission(authorization, Permission.OPTIMIZATION_RUN)
     del request
     return {"status": "completed", "results": [{"parameters": {"side": "buy"}, "score": 1}]}
 
